@@ -19,10 +19,9 @@ def main():
 
     client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
 
-    chat = client.chat.completions.create(
-        model="anthropic/claude-haiku-4.5",
-        messages=[{"role": "user", "content": args.p}],
-        tools=[{
+    model = "anthropic/claude-haiku-4.5"
+    messages = [{"role": "user", "content": args.p}]
+    tools = [{
             "type": "function", #for tools we use the function type
             "function" : {
                 "name": "Read",
@@ -39,26 +38,41 @@ def main():
                 "required": ["file_path"] #mandatory parameters
             }
         }]
-    )
+    response = None #Used to get the LLM's response
 
-    if not chat.choices or len(chat.choices) == 0:
-        raise RuntimeError("no choices in response")
+    while True:
 
-    # You can use print statements as follows for debugging, they'll be visible when running tests.
-    print("Logs from your program will appear here!", file=sys.stderr)
+        chat = client.chat.completions.create(
+            model=model,
+            messages=messages,
+            tools=tools
+        )
 
-    # TODO: Uncomment the following line to pass the first stage
-    #print(chat.choices[0].message.content)
+        if not chat.choices or len(chat.choices) == 0:
+            raise RuntimeError("no choices in response")
 
-    try:
-        tool = chat.choices[0].message.tool_calls[0] #gets the first element in the tool calls array
-        if tool.type == "function" and tool.function.name == "Read":
-            arguments = json.loads(tool.function.arguments) #gets parameters from respose array
-            with open(arguments["file_path"]) as fl: #gets contents of the file_path argument
-                print(fl.read())
+        response = chat.choices[0].message #gets message response
+        messages.append(response.model_dump())
 
-    except:
-        print(chat.choices[0].message.content)    
+
+        if response.tool_calls:
+            for tool in response.tool_calls:
+                if tool.type == "function":
+                    if tool.function.name == "Read":
+                        args = json.loads(tool.function.arguments)
+                        with open(args["file_path"]) as fl:
+                            content = fl.read()
+                            messages.append({"role":"tool", "tool_call_id":tool.id,"content":content})
+        
+        else:
+            print(response.content, file=sys.stdout)
+            break
+
+        # You can use print statements as follows for debugging, they'll be visible when running tests.
+        #print("Logs from your program will appear here!", file=sys.stderr)
+
+        # TODO: Uncomment the following line to pass the first stage
+        #print(chat.choices[0].message.content)
 
 
 if __name__ == "__main__":
