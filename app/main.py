@@ -2,6 +2,7 @@ import argparse
 import os
 import json
 import sys
+import subprocess
 
 from openai import OpenAI
 
@@ -58,6 +59,23 @@ def main():
                     }
                 }
             }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "Bash",
+                "description":"Execute a shell command",
+                "parameters": {
+                    "type": "object",
+                    "requires": ["command"],
+                    "properties": {
+                        "command": {
+                            "type":"string",
+                            "description": "The command to execute"
+                        }
+                    }
+                }
+            }
         }]
     response = None #Used to get the LLM's response
 
@@ -89,6 +107,17 @@ def main():
                             content = args["content"]
                             fl.write(content)
                             messages.append({"role":"tool", "tool_call_id":tool.id,"content":content})
+                    elif tool.function.name == "Bash":
+                        command = args["command"]
+                        output = None
+                        try:
+                            process = subprocess.run(command, shell=True, check=True, capture_output=True)
+                            output = process.stdout.decode()
+
+                        except:
+                            output = process.stderr.decode()
+                        finally:
+                            messages.append({"role":"tool", "tool_call_id":tool.id,"content":output})
                         
         else:
             print(response.content, file=sys.stdout)
