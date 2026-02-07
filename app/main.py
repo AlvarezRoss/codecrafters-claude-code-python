@@ -1,5 +1,6 @@
 import argparse
 import os
+import json
 import sys
 
 from openai import OpenAI
@@ -47,7 +48,17 @@ def main():
     print("Logs from your program will appear here!", file=sys.stderr)
 
     # TODO: Uncomment the following line to pass the first stage
-    print(chat.choices[0].message.content)
+    #print(chat.choices[0].message.content)
+
+    try:
+        tool = chat.choices[0].message.tool_calls[0] #gets the first element in the tool calls array
+        if tool.type == "function" and tool.function.name == "Read":
+            arguments = json.loads(tool.function.arguments) #gets parameters from respose array
+            with open(arguments["file_path"]) as fl: #gets contents of the file_path argument
+                print(fl.read())
+
+    except:
+        print(chat.choices[0].message.content)    
 
 
 if __name__ == "__main__":
