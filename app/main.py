@@ -21,6 +21,23 @@ def main():
     chat = client.chat.completions.create(
         model="anthropic/claude-haiku-4.5",
         messages=[{"role": "user", "content": args.p}],
+        tools=[{
+            "type": "function", #for tools we use the function type
+            "function" : {
+                "name": "Read",
+                "description": "Read and return the contents of a file",
+                "parameters": { #JSON Schema
+                    "type": "object",
+                    "properties": { #definition of parameters in this case a path
+                        "file_path" : {
+                            "type": "string",
+                            "description": "the path to the file to read"
+                        }
+                    }
+                },
+                "required": ["file_path"] #mandatory parameters
+            }
+        }]
     )
 
     if not chat.choices or len(chat.choices) == 0:
